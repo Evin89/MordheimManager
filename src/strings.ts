@@ -1134,6 +1134,36 @@ ${url}`,
     newGroup: 'Start a new group',
   },
   // Henchmen screen — advances recorded outside the post-battle wizard.
+  // Rewards of the Shadowlord (spec §50) — the advance option for a Possessed
+  // Magister or Mutant. Result names and texts come verbatim from the data.
+  shadowlord: {
+    tab: 'Shadowlord',
+    optionalTag: 'Optional rule — agree it with your opponents',
+    roll2d6: 'Roll 2D6',
+    rollD6: 'Roll D6',
+    rollD3: 'Roll D3',
+    orEnter: 'or enter',
+    record: 'Record result',
+    vanishPrompt: (name: string) => `${name} vanishes into the ruins?`,
+    vanishImpact: 'He is marked dead and his equipment is lost. This uses his advance.',
+    vanishAction: 'He vanishes',
+    atrophyPick: 'Rolled a 1: pick the characteristic he loses a point from.',
+    mutationPick: 'Pick his mutation (free — it is a reward, not a purchase):',
+    alreadyArmoured: 'He already wears Chaos Armour, so nothing is added. The advance is still used.',
+    addChaosArmour: 'Add Chaos Armour',
+    daemonFormPick: "Pick the weapon's form:",
+    d3Prompt: 'Skills he loses:',
+    losePick: (n: number) => (n === 1 ? 'Pick the skill he loses.' : `Pick the ${n} skills he loses.`),
+    gearToTreasury: (names: string[]) =>
+      `He can no longer use weapons or armour, so these go to the treasury: ${names.join(', ')}.`,
+    noGearMoved: 'He carries no weapons or armour he would have to give up.',
+    possessedAction: 'He is possessed',
+    logNote: (result: string) =>
+      `Recorded as an advance ("Rewards of the Shadowlord: ${result}"). Removing that advance later does not undo the reward.`,
+    possessedBlocked: 'Possessed: he may only use Chaos Armour and Daemon weapons.',
+    wizardHint:
+      'Rolling on the Rewards of the Shadowlord instead? Leave this advance open, finish the battle, then open his page and choose Record advance → Shadowlord.',
+  },
   henchmenDetail: {
     advanceHelp:
       'A Henchman advance is +1 to one characteristic (never more than +1 per stat) — tap it below — or, on a roll of 10–12, "That Lad\'s Got Talent": one member becomes a Hero.',

@@ -4958,3 +4958,64 @@ Secondary, not a pass/fail: the share of `starting_over` answers in §42's delet
 ### 48.7 Changelog
 
 User-facing line in `src/data/changelog.json`: "Free daggers can now be discarded instead of piling up in the treasury, and we've cleared the ones already there. A dead warrior's equipment is now lost with him, as the rulebook says."
+
+## 50. Rewards of the Shadowlord — a skill advance for Possessed Magisters and Mutants ✅ _(specced and built 2026-11-29; MM-037)_
+
+_From in-app report `0e76f80a` (Cult of the Possessed, a Magister): "I wouldn't mind being able to access the Rewards of the Shadowlord from here … when I level up." §49 is reserved for the campaign ledger (spec draft outside the repo)._
+
+**Decisions:** all open points were decided as their defaults by Evin on 2026-11-29. One change against the first draft: the post-battle wizard does not get the reward itself (§50.4.1).
+
+- **Sourcing (§3.3):** the table text in §50.3 is copied **1:1** from mordheimer.net (*Optional rules → Mordheim rulebook optional rules → Rewards of the Shadowlord*), pasted by Evin on 2026-11-29, curly apostrophes included. The app only adds machine fields next to it.
+- No migration: everything lives in the warband `data` jsonb and in static data.
+
+### 50.1 What the rule says (summary — the source text is in §50.3)
+
+When a **Magister or Mutant of a Possessed warband** earns an advance that would let him pick a new skill, he may instead roll **2D6** on the Rewards table: 2 Wrath of the Shadowlord (he vanishes), 3–6 nothing, 7–8 a Mutation (D6: 1 = −1 to a characteristic of the player's choice; 2+ = pick a mutation from the Cult's list), 9–10 Chaos Armour, 11 a Daemon Weapon, 12 Possessed (+1 WS/S/A/W outside the maximums, loses D3 skills, can no longer use weapons or armour except Chaos Armour and Daemon weapons).
+
+### 50.2 Scope
+
+- **Warband:** `cult-of-the-possessed` only.
+- **Units:** the Hero types **Magister** and **Mutants**. Not The Possessed.
+- ✅ **Optional rule:** offered everywhere, labelled "Optional rule — agree it with your opponents". In a campaign it follows the house rule `shadowlordRewards` (*Rewards of the Shadowlord*, default **on**, `src/data/houseRules.ts`).
+
+### 50.3 Data — `src/data/shadowlordRewards.json`
+
+`name` + a space + `text` reproduces each source row word for word; `min`/`max`/`effect` are app fields. The source's table header reads "D6" although the roll is 2D6; the header isn't stored.
+
+- Logic in `src/lib/shadowlord.ts`: `shadowlordRewardsEligible`, `shadowlordAllowed` (house rule), `shadowlordRow`, `rewardLabel`, `cultMutations`, `possessedMayUse`, `applyShadowlordReward` (pure: warband in, patch out).
+- Rules tab: `rules.json` entry `rewards-of-the-shadowlord` (category `warbandSpecial`): the intro plus one paragraph per row, from the same file.
+
+### 50.4 UI — the advance panel (Hero page)
+
+*Record Advance* gets a fourth tab **Shadowlord** for an eligible Hero (`components/ShadowlordRewardPanel.tsx`), tagged "Optional rule — agree it with your opponents", with the verbatim intro.
+
+1. **Roll.** *Roll 2D6* or enter 2–12. Shows the row's verbatim name and text.
+2. **Resolve** per effect (§50.5); sub-choices inline; one tap records it.
+3. **Log.** Every result, including *Nothing Happens*, is one skill-type advance: "Rewards of the Shadowlord: <label>" (+ sub-choice, e.g. "…: Mutation — Tentacle"). A line under the panel says removing that advance doesn't undo the reward.
+
+#### 50.4.1 Post-battle wizard
+
+The wizard stages advances and applies them at the end, while the rewards change equipment, the treasury and the Hero's status straight away. So the wizard shows an eligible Hero a one-line pointer instead ("Leave this advance open, finish the battle, then open his page and choose Record advance → Shadowlord"). Wizard advances are optional, and the Hero page then shows the advance as due. Hidden when the campaign switched the house rule off.
+
+### 50.5 Effects
+
+| Result | What the app does |
+|---|---|
+| 2 Wrath | `ConfirmAction` (destructive) → `status: 'dead'`, an injury record "Wrath of the Shadowlord" with the verbatim text, all equipment lost (logged), as for any dead model (§48). |
+| 3–6 Nothing | Advance logged, nothing else. |
+| 7–8 Mutation | D6 roll or pick. **1:** pick a characteristic → −1 (min 0). **2+:** pick one of the Cult's mutations (exclusive items with category `mutation`) → added at **0 gc** with its rules text. |
+| 9–10 Chaos Armour | Item "Chaos Armour", armour, 0 gc, notes = the row's text. Already has one: advance logged, nothing added, the panel says so. |
+| 11 Daemon Weapon | Pick the form from the close-combat weapons of the price chart → item "Daemon weapon (<form>)", melee, 0 gc, notes = the row's text. No stat automation for +1 S / +1 to hit. |
+| 12 Possessed | +1 WS, S, A, W; the same +1s in `maximumBonus`; D3 rolled or picked, then the player picks that many skills to lose (fewer if he has fewer); weapons and armour other than Chaos Armour / Daemon weapons move to the treasury (logged); `possessed: true`. |
+
+### 50.6 "Possessed" details
+
+- `Hero.maximumBonus?: Partial<StatLine>` — `effectiveStatMaximums()` takes it as a fourth argument and adds it on top (Hero page and wizard), so the +1s never read as over the maximum.
+- `Hero.possessed?: boolean` — the Hero page's buy and assign-from-treasury checks refuse weapons and armour other than Chaos Armour and Daemon weapons.
+- Removing the advance later does not undo anything.
+
+### 50.7 Checks
+
+- `scripts/test-shadowlord.mjs` (in `npm run build`, and `npm run test:shadowlord`): every row's `name + ' ' + text` against the pasted source, 2–12 all map to a row, the rules entry carries the text, eligibility, the house rule, and each effect.
+- Demo-mode click-through 2026-11-29: The Possessed gets no tab; Possessed, Daemon weapon, Mutation and Wrath all applied as above; no console errors.
+- Changelog entry "Rewards of the Shadowlord".
