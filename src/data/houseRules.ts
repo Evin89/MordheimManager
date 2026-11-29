@@ -47,6 +47,13 @@ export const HOUSE_RULES: HouseRule[] = [
     defaultOn: false,
   },
   {
+    id: 'shadowlordRewards',
+    label: 'Rewards of the Shadowlord',
+    description:
+      'Optional rule: a Possessed Magister or Mutant may roll on the Rewards of the Shadowlord table instead of picking a new skill.',
+    defaultOn: true,
+  },
+  {
     id: 'openRosters',
     label: 'Open rosters',
     description: "Every player may view every warband's full roster.",

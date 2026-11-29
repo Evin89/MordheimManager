@@ -4,6 +4,8 @@ import BackHeader from '../components/BackHeader';
 import { getUnitSpecialRules, getUnitNotes, getWarbandDefinition } from '../data/warbandRegistry';
 import SpecialRulesList from '../components/SpecialRulesList';
 import ConfirmAction from '../components/ConfirmAction';
+import ShadowlordRewardPanel from '../components/ShadowlordRewardPanel';
+import { applyShadowlordReward, possessedMayUse, shadowlordAllowed, shadowlordRewardsEligible, ShadowlordChoice } from '../lib/shadowlord';
 import { allowedEquipmentNames } from '../lib/equipmentEligibility';
 import ProfileBlock from '../components/ProfileBlock';
 import WarbandPhotoEditor from '../components/WarbandPhoto';
@@ -76,7 +78,7 @@ export default function ModelDetailScreen({ kind }: ModelDetailScreenProps) {
   const campaign = useWarbandCampaign(warbandId);
   const { data: battles } = useBattlesQuery(campaign?.id);
 
-  const [advanceMode, setAdvanceMode] = useState<'stat' | 'skill' | 'spell' | null>(null);
+  const [advanceMode, setAdvanceMode] = useState<'stat' | 'skill' | 'spell' | 'shadowlord' | null>(null);
   // §4.2.1 hand-editing: which skill/advance is mid-confirm, the add-skill picker,
   // and a transient toast naming what was removed.
   const [confirmSkill, setConfirmSkill] = useState<string | null>(null);
@@ -119,7 +121,15 @@ export default function ModelDetailScreen({ kind }: ModelDetailScreenProps) {
     draft.warbandType,
     'unitType' in model ? model.unitType : model.type,
     model.statMaximums,
+    'maximumBonus' in model ? model.maximumBonus : undefined,
   );
+  // Rewards of the Shadowlord (§50): a Possessed Magister or Mutant, unless his
+  // campaign switched the optional rule off.
+  const shadowlordOffered =
+    kind === 'hero' &&
+    shadowlordRewardsEligible(draft.warbandType, 'unitType' in model ? model.unitType : undefined) &&
+    shadowlordAllowed(campaign);
+  const isPossessed = 'possessed' in model && !!model.possessed;
 
   // From the game data, not from the model's stored copy — a caster recruited
   // before spell lists existed has an empty one, and would show no magic.
@@ -352,6 +362,13 @@ export default function ModelDetailScreen({ kind }: ModelDetailScreenProps) {
     setConfirmInjuryId(null);
   }
 
+  /** Rewards of the Shadowlord (§50): records the result and its effect at once. */
+  function applyShadowlord(choice: ShadowlordChoice) {
+    if (!model) return;
+    saveNow((current: Warband) => applyShadowlordReward(current, model.id, choice, new Date().toISOString().slice(0, 10)));
+    setAdvanceMode(null);
+  }
+
   function moveToTreasury(itemId: string) {
     if (!model) return;
     const item = model.equipment.find((e) => e.id === itemId);
@@ -436,6 +453,7 @@ export default function ModelDetailScreen({ kind }: ModelDetailScreenProps) {
    */
   function weaponBlock(item: { name: string; category: EquipmentItem['category']; cost?: number | null }): string | null {
     if (!model) return null;
+    if (isPossessed && !possessedMayUse(item)) return strings.shadowlord.possessedBlocked;
     const verdict = canAddWeapon(model.equipment, item);
     if (verdict.allowed) return null;
     return verdict.reason === 'meleeFull'
@@ -642,7 +660,29 @@ export default function ModelDetailScreen({ kind }: ModelDetailScreenProps) {
                     {spellBlockLabel(spellLists, false)}
                   </button>
                 )}
+                {shadowlordOffered && (
+                  <button
+                    type="button"
+                    onClick={() => setAdvanceMode('shadowlord')}
+                    className={`flex-1 min-h-[44px] rounded-md text-sm font-semibold border ${
+                      advanceMode === 'shadowlord' ? 'bg-ember-500 text-on-accent border-ember-500' : 'border-ink-700 text-bone-200'
+                    }`}
+                  >
+                    {strings.shadowlord.tab}
+                  </button>
+                )}
               </div>
+
+              {advanceMode === 'shadowlord' && shadowlordOffered && (
+                <ShadowlordRewardPanel
+                  warbandType={draft.warbandType}
+                  heroName={model.name}
+                  skills={model.skills}
+                  equipment={model.equipment}
+                  hasChaosArmour={model.equipment.some((e) => e.name.trim().toLowerCase() === 'chaos armour')}
+                  onApply={applyShadowlord}
+                />
+              )}
 
               {advanceMode === 'stat' && (
                 <div className="space-y-2">

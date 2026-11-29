@@ -15,6 +15,8 @@ import { StatIncreases, StepProps } from './types';
 import { heroSkillLists } from '../../lib/ruleEffects';
 import PromotionListsPicker from '../../components/PromotionListsPicker';
 import { effectiveStatMaximums } from '../../lib/racialMaximums';
+import { shadowlordAllowed, shadowlordRewardsEligible } from '../../lib/shadowlord';
+import { useWarbandCampaign } from '../../hooks/useCampaign';
 import EmptyStep from './EmptyStep';
 import { draftPromotions } from './draftHelpers';
 
@@ -377,6 +379,7 @@ function recordedCount(
 }
 
 export default function StepAdvances({ warband, draft, updateDraft }: StepProps) {
+  const campaign = useWarbandCampaign(warband.id);
   const promotions = draftPromotions(warband, draft);
   // Only models that crossed an Experience box this battle. Previously anyone
   // who gained a single point of XP was offered an advance, which is why the
@@ -411,6 +414,8 @@ export default function StepAdvances({ warband, draft, updateDraft }: StepProps)
     .filter((e) => e.state && e.due > 0 && e.state.removalReason !== 'diedInBattle');
 
   const nothingEligible = heroesDue.length === 0 && groupsDue.length === 0 && swordsDue.length === 0;
+  // Rewards of the Shadowlord (§50) is recorded on the Hero's page, not here.
+  const shadowlordOffered = shadowlordAllowed(campaign);
 
   return (
     <div className="space-y-4">
@@ -425,8 +430,11 @@ export default function StepAdvances({ warband, draft, updateDraft }: StepProps)
             <p className="text-bone-300 text-sm">
               {strings.postBattle.advances.currentXp}: {currentXp}
             </p>
+            {shadowlordOffered && shadowlordRewardsEligible(warband.warbandType, hero.unitType) && (
+              <p className="text-bone-300 text-sm">{strings.shadowlord.wizardHint}</p>
+            )}
             <AdvanceRecorder
-              statMaximums={effectiveStatMaximums(warband.warbandType, hero.unitType, hero.statMaximums)}
+              statMaximums={effectiveStatMaximums(warband.warbandType, hero.unitType, hero.statMaximums, hero.maximumBonus)}
               currentStats={hero.stats}
               skillLists={heroSkillLists(warband.warbandType, hero, warband.subfaction)}
               knownSkills={hero.skills}

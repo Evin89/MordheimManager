@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "source": "mordheimer.net — Optional Rules › Mordheim Rulebook Optional Rules › Rewards of the Shadowlord (1:1, pasted by the owner 2026-11-29)",
+  "title": "Rewards of the Shadowlord",
+  "intro": "When a Magister or Mutant from a Possessed warband has accumulated enough experience, instead of picking a skill, he may roll on the Rewards table below. This represents the pilgrimage of the Mutant or Magister to the Pit, where he can beseech a favour from the Shadowlord himself. Roll 2D6.",
+  "table": [
+    {
+      "min": 2,
+      "max": 2,
+      "effect": "vanish",
+      "name": "Wrath of the Shadowlord!",
+      "text": "The warrior is mutated beyond recognition and vanishes into the ruins, joining the many other horrors that roam Mordheim."
+    },
+    {
+      "min": 3,
+      "max": 6,
+      "effect": "none",
+      "name": "Nothing Happens.",
+      "text": "The capricious Shadowlord ignores the pleas of his servant."
+    },
+    {
+      "min": 7,
+      "max": 8,
+      "effect": "mutation",
+      "name": "Mutation.",
+      "text": "The warrior develops a severe mutation. Roll a D6. On a roll of 1 you lose a single point from one of your warrior’s characteristics (chosen by you), due to atrophy, or some such degrading mutation. On a roll of 2 or more you may choose which one of the mutations listed in the Cult of the Possessed Warbands section your warrior has been rewarded with."
+    },
+    {
+      "min": 9,
+      "max": 10,
+      "effect": "chaosArmour",
+      "name": "Chaos Armour.",
+      "text": "The warrior’s body becomes encrusted with an arcane, all-enveloping suit of armour. This confers a basic 4+ save, but does not affect the model’s ability to cast spells or move in any way."
+    },
+    {
+      "min": 11,
+      "max": 11,
+      "effect": "daemonWeapon",
+      "name": "Daemon Weapon.",
+      "text": "The warrior receives a weapon with a bound Daemon inside it. This weapon adds +1 to his Strength in close combat, grants a +1 bonus on all to hit rolls using it. The user may choose the weapon’s form (a sword, an axe, etc), though it will not have any of the special abilities normally associated with common weapons of that type. An axe with a bound Daemon, for example, will not benefit from the usual extra save modifier."
+    },
+    {
+      "min": 12,
+      "max": 12,
+      "effect": "possessed",
+      "name": "Possessed!",
+      "text": "A Daemon takes over the soul and body of the warrior. He immediately gains +1 Weapon Skill, +1 Strength, +1 Attacks and +1 Wounds. These increases do not count towards his maximum characteristics. The warrior loses D3 of his skills (chosen by the player) and may no longer use weapons or armour, except for Chaos Armour or Daemon weapons."
+    }
+  ]
+}

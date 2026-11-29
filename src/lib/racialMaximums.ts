@@ -92,9 +92,16 @@ export function effectiveStatMaximums(
   warbandType: string,
   unitType: string | undefined,
   stored: StatLine | undefined,
+  /**
+   * Increases that "do not count towards his maximum characteristics" (spec
+   * §50.6, Possessed!) — added on top, so they never read as over the cap.
+   */
+  bonus?: Partial<StatLine>,
 ): StatLine | undefined {
   const fromData = unitType ? getUnitRacialMaximums(warbandType, unitType) : null;
-  if (fromData) return fromData;
-  if (!stored || Object.values(stored).every((v) => !v)) return undefined;
-  return stored;
+  const base = fromData ?? (!stored || Object.values(stored).every((v) => !v) ? undefined : stored);
+  if (!base || !bonus) return base;
+  const raised = { ...base };
+  for (const [key, add] of Object.entries(bonus) as [keyof StatLine, number][]) raised[key] += add;
+  return raised;
 }

@@ -82,6 +82,13 @@ export type Hero = {
   isLargeCreature: boolean; // counts 20 toward warband rating
   stats: StatLine;
   statMaximums: StatLine; // racial maximums, from warband definition
+  /**
+   * Increases outside the maximums (Rewards of the Shadowlord, Possessed! —
+   * spec §50.6). Added to the maximums wherever they are read.
+   */
+  maximumBonus?: Partial<StatLine>;
+  /** Possessed by a Daemon (§50.6): no weapons or armour except Chaos Armour and Daemon weapons. */
+  possessed?: boolean;
   xp: number;
   startingXp: number;
   advances: Advance[];
