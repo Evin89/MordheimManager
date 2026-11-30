@@ -16,6 +16,7 @@ import {
 } from '../../hooks/useCampaign';
 import { strings } from '../../strings';
 import type { Campaign } from '../../types';
+import { LEDGER_LOCALE } from './CampaignLedger';
 
 const settings = strings.campaign.settings;
 
@@ -42,7 +43,7 @@ export function CampaignSettings({ campaign, isLeader, memberCount }: {
   const settingsMutation = useCampaignSettingsMutation(campaign);
   const players = campaignPath(campaign.id, 'players');
   const ledgerEnabled = !!campaign.ledgerEnabled;
-  const date = (at: string) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = (at: string) => new Date(at).toLocaleDateString(LEDGER_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 
   function edit(patch: NonNullable<typeof edits>) {
     setEdits((current) => ({ ...current, ...patch }));

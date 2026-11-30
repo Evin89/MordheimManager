@@ -13,14 +13,17 @@ import { strings } from '../../strings';
 import type { Campaign } from '../../types';
 import type { LedgerEntry } from '../../api/ledger';
 
+export const LEDGER_LOCALE = 'en-GB';
+const LEDGER_RELATIVE_LOCALE = 'en';
+
 const t = strings.ledger;
-const date = (time: string) => new Date(time).toLocaleDateString(undefined, {
+const date = (time: string) => new Date(time).toLocaleDateString(LEDGER_LOCALE, {
   day: 'numeric', month: 'short', year: 'numeric',
 });
 
 function relativeTime(time: string) {
   const minutes = Math.round((Date.parse(time) - Date.now()) / 60_000);
-  const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  const format = new Intl.RelativeTimeFormat(LEDGER_RELATIVE_LOCALE, { numeric: 'auto' });
   if (Math.abs(minutes) < 60) return format.format(minutes, 'minute');
   if (Math.abs(minutes) < 1440) return format.format(Math.round(minutes / 60), 'hour');
   return format.format(Math.round(minutes / 1440), 'day');
