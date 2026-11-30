@@ -134,7 +134,7 @@ export function MembersList({ campaign, isLeader }: { campaign: Campaign; isLead
   }
 
   return (
-    <section className="space-y-3">
+    <section id="campaign-members" className="scroll-mt-32 space-y-3">
       <SectionHeading>{strings.campaign.membersSection}</SectionHeading>
       {/* Names the way out rather than only the wall: the point of co-leaders
           is that being the only one is now a fixable state. */}

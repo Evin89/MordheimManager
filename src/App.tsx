@@ -312,6 +312,7 @@ function AppShell() {
             {/* §43 — the event sheet: for a game night on the calendar, or one without (§43.11). */}
             <Route path="/campaigns/:campaignId/events/:eventId/sheet" element={guarded(<EventSheetScreen />)} />
             <Route path="/campaigns/:campaignId/sheet" element={guarded(<EventSheetScreen />)} />
+            <Route path="/campaigns/:campaignId/ledger" element={guarded(<CampaignScreen ledger />)} />
             <Route path="/campaigns/:campaignId/:tab" element={guarded(<CampaignScreen />)} />
             {/* The old "active campaign" addresses, and anything beneath them. */}
             <Route path="/campaign" element={guarded(<CampaignRedirect />)} />

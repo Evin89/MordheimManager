@@ -3232,6 +3232,8 @@ Verified with `npm run db:test -- delete-account` (`supabase/db-tests/delete-acc
 
 §14.4's matrix is now a SQL test in the database harness (`npm run db:test`, PR #24): `supabase/db-tests/rls-matrix.sql`. Run it after any schema change. It needs no Supabase project and no second account. See §14.4 for what it covers.
 
+The §49 cases in the same matrix cover `warband_ledger` visibility for the owner, a co-member of a private warband, and an unrelated user of a private campaign. They check toggling the ledger off and back on, soft deletion, source classification, coalescing, and the malformed-gold save. The SQL file also documents the manual `"gold": "abc"` check.
+
 ### 35.6 The remaining pre-scale indexes ✅
 
 _Live since 2026-11-04 (migration 0067)._ §8.2 and §23.3 listed indexes to add before the scale test. Most were already in place:
@@ -4958,6 +4960,297 @@ Secondary, not a pass/fail: the share of `starting_over` answers in §42's delet
 ### 48.7 Changelog
 
 User-facing line in `src/data/changelog.json`: "Free daggers can now be discarded instead of piling up in the treasury, and we've cleared the ones already there. A dead warrior's equipment is now lost with him, as the rulebook says."
+
+# §49. Campaign ledger — what changed on every warband 🚧 _(specced 2026-11-27; MM-036; migration 0075)_
+
+## 49.0 Why
+
+Feedback on Discord (2026-11-27, a group about to start a 10+ player campaign): with that many warbands, players lose track of what everyone else changes between games — injuries, gold, advances, purchases. Their Blood Bowl league uses Tourplay, where every coach can see what every other coach did to their team, and they like the transparency.
+
+The app already has most of the parts. It just doesn't show them to the right people:
+
+- `warband_edits` (migration 0035, §4.9.4) already logs one row per real roster change via a trigger. But it records only *who and when*, is owner-only, and is meant for admin counts.
+- Co-members can already read a campaign warband's **current** roster, whatever its visibility (§8.3). What they can't see is **how it got there**.
+- The campaign activity feed (`CampaignActivityFeed.tsx`) merges battles, log entries, events, territory and honours. It has nothing about roster changes.
+
+The ledger closes that gap. For each change, it records the *before* and *after* of the fields a league cares about, and lists the result per campaign.
+
+## 49.1 Decisions (Evin, 2026-11-27)
+
+1. **Opt-in per campaign.** The campaign leader turns it on or off in campaign Settings.
+2. **Read access follows the warband's own read rules.** You can see a ledger entry only if you can read that warband (§8.3: owner, campaign co-member, or anyone if public) **and** you can read the campaign. In practice every member sees every member's ledger.
+3. **History starts going forward.** Nothing is backfilled. The UI says "Since 27 Nov 2026".
+4. **Off by default**, for new and existing campaigns. So this section also covers **a proper campaign Settings page** that explains every setting (§49.5.1).
+
+Also settled:
+- **The source of a change is decided on the server, never by the client.** Post-battle commit and undo both write `previous_data_at` (§4.3). Trading, recruiting and manual edits go through the same `updateWarband` save, so they all get **Roster edit**. The lines show what happened. A client-sent `source` would be easy to fake.
+- **Only league-relevant fields go into the snapshot**, not the whole `data` jsonb (~1–3 KB rows, notes left out; BTB objectives live in their own table anyway).
+- **"Ledger" is the UI name.**
+
+## 49.2 Scope
+
+In: `campaigns.ledger_enabled`; `warband_ledger` table, trigger, RLS; pure client diff; Ledger section on Activity + full list per warband; redesigned Settings page (§49.5.1).
+Out: push notifications per entry; comments; approve/reject flow; backfill; merging ledger entries into the activity feed.
+
+## 49.3 Data model — migration `0075_campaign_ledger.sql`
+
+```sql
+-- §49 Campaign ledger. Per-campaign, opt-in record of what changed on each
+-- warband. Written only by a SECURITY DEFINER trigger. Read access follows the
+-- warband's own read rules plus campaign visibility. Forward-looking only.
+
+alter table public.campaigns
+  add column if not exists ledger_enabled boolean not null default false,
+  add column if not exists ledger_enabled_at timestamptz;
+
+create function public.campaigns_stamp_ledger_enabled()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.ledger_enabled and not coalesce(old.ledger_enabled, false) then
+    new.ledger_enabled_at := now();
+  end if;
+  return new;
+end;
+$$;
+
+create trigger campaigns_stamp_ledger_enabled
+  before update of ledger_enabled on public.campaigns
+  for each row execute function public.campaigns_stamp_ledger_enabled();
+
+create function public.ledger_snapshot(d jsonb)
+returns jsonb language sql immutable set search_path = public as $$
+  with
+    m as (
+      select h->>'id' as id, jsonb_build_object(
+        'k', 'hero',
+        'name', h->>'name',
+        'unit', h->>'unitType',
+        'status', h->>'status',
+        'xp', coalesce(nullif(h->>'xp', '')::int, 0),
+        'adv', coalesce((select jsonb_agg(a->>'detail' order by a->>'id') from jsonb_array_elements(coalesce(h->'advances', '[]')) a), '[]'),
+        'inj', coalesce((select jsonb_agg(i->>'name' order by i->>'id') from jsonb_array_elements(coalesce(h->'injuries', '[]')) i), '[]'),
+        'eq',  coalesce((select jsonb_agg(e->>'name' order by e->>'name') from jsonb_array_elements(coalesce(h->'equipment', '[]')) e), '[]'),
+        'skills', coalesce(h->'skills', '[]'),
+        'spells', coalesce(h->'spells', '[]')
+      ) as v
+      from jsonb_array_elements(coalesce(d->'heroes', '[]')) h
+      union all
+      select g->>'id', jsonb_build_object(
+        'k', 'hench',
+        'name', g->>'groupName',
+        'unit', g->>'unitType',
+        'count', coalesce(nullif(g->>'count', '')::int, 0),
+        'xp', coalesce(nullif(g->>'xp', '')::int, 0),
+        'adv', coalesce((select jsonb_agg(a->>'detail' order by a->>'id') from jsonb_array_elements(coalesce(g->'advances', '[]')) a), '[]'),
+        'eq',  coalesce((select jsonb_agg(e->>'name' order by e->>'name') from jsonb_array_elements(coalesce(g->'equipment', '[]')) e), '[]')
+      )
+      from jsonb_array_elements(coalesce(d->'henchmenGroups', '[]')) g
+      union all
+      select s->>'id', jsonb_build_object(
+        'k', 'sword',
+        'name', s->>'name',
+        'unit', s->>'type',
+        'status', s->>'status',
+        'xp', coalesce(nullif(s->>'xp', '')::int, 0),
+        'adv', coalesce((select jsonb_agg(a->>'detail' order by a->>'id') from jsonb_array_elements(coalesce(s->'advances', '[]')) a), '[]'),
+        'inj', coalesce((select jsonb_agg(i->>'name' order by i->>'id') from jsonb_array_elements(coalesce(s->'injuries', '[]')) i), '[]'),
+        'eq',  coalesce((select jsonb_agg(e->>'name' order by e->>'name') from jsonb_array_elements(coalesce(s->'equipment', '[]')) e), '[]'),
+        'skills', coalesce(s->'skills', '[]')
+      )
+      from jsonb_array_elements(coalesce(d->'hiredSwords', '[]')) s
+    )
+  select jsonb_build_object(
+    'name',   d->>'name',
+    'gold',   coalesce(nullif(d->>'gold', '')::int, 0),
+    'shards', coalesce(nullif(d->>'wyrdstoneShards', '')::int, 0),
+    'treasury', coalesce((select jsonb_agg(e->>'name' order by e->>'name') from jsonb_array_elements(coalesce(d->'treasury', '[]')) e), '[]'),
+    'models', coalesce((select jsonb_object_agg(id, v) from m where id is not null), '{}')
+  );
+$$;
+
+create table public.warband_ledger (
+  id bigint generated always as identity primary key,
+  warband_id  uuid not null references public.warbands (id) on delete cascade,
+  campaign_id uuid not null references public.campaigns (id) on delete cascade,
+  owner_id    uuid not null references public.profiles (id) on delete cascade,
+  source      text not null check (source in ('battle', 'undo', 'edit')),
+  before      jsonb not null,
+  after       jsonb not null,
+  edit_count  integer not null default 1,
+  first_at    timestamptz not null default now(),
+  last_at     timestamptz not null default now()
+);
+
+create index warband_ledger_campaign_idx on public.warband_ledger (campaign_id, last_at desc);
+create index warband_ledger_warband_idx  on public.warband_ledger (warband_id, last_at desc);
+
+alter table public.warband_ledger enable row level security;
+
+create policy "warband_ledger_select" on public.warband_ledger
+  for select to authenticated using (
+    owner_id = auth.uid()
+    or (
+      exists (select 1 from public.warbands w where w.id = warband_id)
+      and exists (select 1 from public.campaigns c where c.id = campaign_id and c.ledger_enabled)
+    )
+  );
+
+create function public.log_warband_ledger()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_source text;
+  v_before jsonb;
+  v_after  jsonb;
+  v_last   public.warband_ledger;
+begin
+  if new.campaign_id is null or new.deleted_at is not null then
+    return null;
+  end if;
+  if not exists (select 1 from public.campaigns c
+                 where c.id = new.campaign_id and c.ledger_enabled) then
+    return null;
+  end if;
+
+  if new.previous_data_at is not null
+     and new.previous_data_at is distinct from old.previous_data_at then
+    v_source := 'battle';
+  elsif old.previous_data_at is not null and new.previous_data_at is null then
+    v_source := 'undo';
+  else
+    v_source := 'edit';
+  end if;
+
+  v_before := public.ledger_snapshot(old.data);
+  v_after  := public.ledger_snapshot(new.data);
+
+  if v_before = v_after then
+    return null;
+  end if;
+
+  if v_source = 'edit' then
+    select * into v_last from public.warband_ledger l
+     where l.warband_id = new.id
+     order by l.last_at desc
+     limit 1;
+
+    if found and v_last.source = 'edit'
+       and v_last.campaign_id = new.campaign_id
+       and v_last.last_at > now() - interval '10 minutes' then   -- ❓ window, §49.7
+      if v_last.before = v_after then
+        delete from public.warband_ledger where id = v_last.id;
+      else
+        update public.warband_ledger
+           set after = v_after, last_at = now(), edit_count = edit_count + 1
+         where id = v_last.id;
+      end if;
+      return null;
+    end if;
+  end if;
+
+  insert into public.warband_ledger (warband_id, campaign_id, owner_id, source, before, after)
+  values (new.id, new.campaign_id, new.owner_id, v_source, v_before, v_after);
+  return null;
+end;
+$$;
+
+create trigger warbands_log_ledger
+  after update on public.warbands
+  for each row
+  when (old.data is distinct from new.data)
+  execute function public.log_warband_ledger();
+```
+
+Notes: retention via `purge_old_audit_logs()` (0043, 3 years on `last_at`); cascades cover account deletion and admin purge (0057); disable `warbands_log_ledger` next to `warbands_log_edit` in bulk migrations (0074 lines 62/69); §46 linked battles must keep stamping `previous_data_at`; a broken ledger must never block a save.
+
+## 49.4 Behaviour
+
+| Situation | Result |
+|---|---|
+| Post-battle wizard commit | 1 entry `battle`, never merged. |
+| Undo of the last battle | 1 entry `undo`. |
+| Trading/recruiting/hand edits within 10 min | 1 entry `edit`, `edit_count` = number of saves. |
+| Net-zero within the window | No entry (row deleted). |
+| Only notes/stats/photo changed | No entry. |
+| Not in a campaign, or ledger off | No entry. |
+| Warband moved to another campaign | Old entries stay with the old campaign. |
+| Leader switches the ledger off | Recording stops, members can't see it; rows kept and visible again when switched back on. UI shows a "Ledger paused …" gap (see constraint). |
+
+## 49.5 Client
+
+```ts
+type LedgerSnapshot = {
+  name: string; gold: number; shards: number; treasury: string[];
+  models: Record<string, {
+    k: 'hero' | 'hench' | 'sword'; name: string; unit: string;
+    status?: ModelStatus; xp: number; count?: number;
+    adv: string[]; inj?: string[]; eq: string[]; skills?: string[]; spells?: string[];
+  }>;
+};
+
+type LedgerLine = {
+  kind: 'gold' | 'shards' | 'treasury' | 'recruit' | 'remove' | 'status'
+      | 'xp' | 'count' | 'advance' | 'injury' | 'injuryRemoved'
+      | 'gear' | 'gearRemoved' | 'skill' | 'spell' | 'rename';
+  modelName?: string;
+  text: string;          // from strings.ledger.*
+  tone: 'gain' | 'loss' | 'neutral';
+};
+
+export function diffLedger(before: LedgerSnapshot, after: LedgerSnapshot): LedgerLine[];
+```
+
+- Lists compare as multisets. Order: gold/shards, then per model in roster order (recruit/remove, status, injuries, advances, skills/spells, XP, gear), treasury last.
+- Example lines: "+35 gc", "Hans — Leg wound", "Dieter — +1 WS", "Marksmen ×3 → ×2", "Recruited Swordsman (Youngbloods)", "Bought: Sword", "Mathias — dead".
+- `src/api/ledger.ts`: `fetchCampaignLedger(campaignId, { warbandId?, before?: string, limit = 20 })`, keyset on `last_at`.
+- `src/hooks/useLedger.ts`: key `['ledger', campaignId, warbandId ?? 'all']`, `useInfiniteQuery`, 60 s `staleTime`. Warband name/type/owner joined client-side from `useCampaignWarbandsQuery`.
+- UI: Ledger section on Activity (last 5 entries, "See all ›" to a `ledger` sub-route; hidden when off except a one-line nudge for leaders). Entry card: warband name, owner (`PlayerLink`), relative time, source badge `After battle` / `Battle undone` / `Roster edit` with `×n`; first 4 lines then "+n more". Full list: filter chip per warband, infinite scroll, empty state "No changes since the ledger was switched on." Roster screen: "Ledger ›" link when applicable. Copy in `strings.ledger`.
+
+### 49.5.1 Campaign Settings page — every setting explained
+
+Today: one card with name, a bare BTB checkbox and notes; then `HouseRulesPanel`; then `DeleteCampaign` for leaders. No explanations; join code lives on Players (`JoinCodeCard`), Leave in `MembersList`; campaign visibility isn't editable anywhere.
+
+New layout (same tab/route), fixed groups, each a `Card` + `SectionHeading` + one-line intro:
+
+| Group | Settings | Explanation |
+|---|---|---|
+| **General** | Name, Campaign notes | Notes: where they actually appear (check). |
+| **Rules** | BTB objectives · House rules · Friendly games | BTB: "Each player gets secret objectives. Only the warband's owner ever sees them, not even the leader." Others keep existing descriptions. |
+| **Visibility & transparency** (new) | Campaign visibility · Campaign ledger | Visibility copy from actual RLS. Fixed line: "Members can always see each other's warbands in this campaign." |
+| **Members & access** | Links to join code (Players tab) and Leave | No duplicate controls. |
+| **Danger zone** | Delete campaign (leader) | Unchanged. |
+
+`SettingRow` (new, `components/ui`): label, one-line description, control on the right, optional "What does this do? ›" expander (2–4 sentences), optional status text ("On since 27 Nov"), ≥ 48 px targets. BTB, house rules and friendlies move onto it. Non-leaders see the same page read-only with one `leaderOnlyHint` at the top.
+
+Ledger row: description "Members see a history of changes to each warband in this campaign." Expanded: "Every change to a warband in this campaign is recorded: gold and wyrdstone, purchases and sales, recruits and departures, XP, advances, injuries and deaths, and hand edits. Each entry shows whether it came from a battle or a roster edit. Recording starts when you switch it on — nothing from before is shown. Switching it off pauses recording and hides the ledger; nothing is deleted." Switching on via `ConfirmAction` ("All N members will see changes to every warband in this campaign from now on."); off is direct; immediate save like house rules. Activity feed gets one "{leader} switched on the campaign ledger" item (kind `announcement`, from `ledger_enabled_at`).
+
+Visibility row: select Private / Public via `updateCampaign`; private → public via `ConfirmAction`.
+
+Decided: `openRosters` house rule retired; campaign visibility editable. Copy in `strings.campaign.settings.*` (reuse `settingsSection`, `usesBtbLabel`, `leaderOnlyHint`).
+
+## 49.7 Open ❓
+- ❓ Coalesce window deferred; 10 minutes in one place, no setting.
+
+## 49.9 Acceptance
+- [ ] Ledger off: saves write nothing.
+- [ ] Commit → 1 `battle`; undo → 1 `undo`.
+- [ ] 3 edits in 10 min → 1 `edit`, `edit_count = 3`, `before` first, `after` last.
+- [ ] Buy + sell back → no row. Notes-only → no row.
+- [ ] Co-member of a private warband sees entries; non-member of a private campaign sees nothing.
+- [ ] Ledger off → non-owner sees none, owner sees own; back on → old rows back.
+- [ ] Soft-deleted warband → entries hidden.
+- [ ] BTB objectives table untouched.
+- [ ] Odd/missing fields don't fail a save.
+- [ ] 375 px: entry cards don't overflow.
+- [ ] New campaign: ledger off.
+- [ ] Settings: every setting described; BTB/ledger/visibility have the expander; non-leader read-only; ledger-on and make-public confirm.
+- [ ] Join code only on Players, Leave only in Members.
+- [ ] `SettingRow` ≥ 48 px, no hardcoded colours, `var(--on-accent)` for button text.
+
+---
 
 ## 50. Rewards of the Shadowlord — a skill advance for Possessed Magisters and Mutants ✅ _(specced and built 2026-11-29; MM-037)_
 

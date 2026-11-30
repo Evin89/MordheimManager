@@ -134,6 +134,7 @@ export type DemoBattleRow = {
 export type DemoDatabase = {
   users: DemoUser[];
   campaigns: Campaign[];
+  ledger: import('../api/ledger').LedgerEntry[];
   memberships: DemoMembership[];
   warbands: DemoWarbandRow[];
   battles: DemoBattleRow[];
@@ -278,6 +279,9 @@ export function generateDemoDatabase(seed = 20260802, scale: DemoScale = DEMO_SC
       pinnedAnnouncementAt: c === 0 ? new Date().toISOString() : null,
       houseRules: c === 0 ? { henchmenInjuries: true, permadeath: true } : {},
       concludedAt: null,
+      ledgerEnabled: c === 0,
+      ledgerEnabledAt: c === 0 ? new Date(Date.now() - 7 * 86_400_000).toISOString() : null,
+      ledgerEnabledBy: c === 0 ? leader.id : null,
     });
 
     roster.forEach((u, i) => {
@@ -377,7 +381,19 @@ export function generateDemoDatabase(seed = 20260802, scale: DemoScale = DEMO_SC
     });
   }
 
-  return { users, campaigns, memberships, warbands, battles, viewerId: viewer.id };
+  const sources = ['battle', 'undo', 'edit'] as const;
+  const ledger = warbands.filter((warband) => warband.campaignId === campaigns[0]?.id)
+    .slice(0, sources.length).map((warband, index) => {
+      const time = new Date(Date.now() - (index + 1) * 86_400_000).toISOString();
+      const before = { name: warband.warband.name, gold: 50, shards: 0, treasury: [], models: {} };
+      return {
+        id: index + 1, warband_id: warband.id, campaign_id: warband.campaignId!, owner_id: warband.ownerId,
+        source: sources[index], before,
+        after: { ...before, gold: [85, 30, 40][index], treasury: index === 2 ? ['Sword'] : [] },
+        edit_count: index === 2 ? 2 : 1, first_at: time, last_at: time,
+      };
+    });
+  return { users, campaigns, ledger, memberships, warbands, battles, viewerId: viewer.id };
 }
 
 /** Rating as the table stores it — a column on the row, kept in step with the

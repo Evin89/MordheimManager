@@ -138,6 +138,7 @@ function useApplyRecord() {
       previous?.map((r) => (r.warband.id === record.warband.id ? record : r)),
     );
     queryClient.invalidateQueries({ queryKey: warbandsKey(user?.id) });
+    if (record.campaignId) queryClient.invalidateQueries({ queryKey: ['ledger', record.campaignId] });
   };
 }
 
@@ -190,6 +191,7 @@ export function useSaveWarbandMutation() {
       queryClient.setQueryData<WarbandRecord[]>(warbandsKey(user?.id), (list) =>
         list?.map((r) => (r.warband.id === record.warband.id ? record : r)),
       );
+      if (record.campaignId) queryClient.invalidateQueries({ queryKey: ['ledger', record.campaignId] });
     },
     onError: (err, _warband, context) => {
       // Roll the cache back to the pre-edit snapshot the optimistic write took.
@@ -352,7 +354,10 @@ export function useUndoLastBattleMutation() {
     // Queued too: undo rewrites `data` wholesale, so it must not interleave
     // with a roster edit the user made just before hitting it.
     mutationFn: (warbandId: string) => enqueueSave(warbandId, () => undoLastBattleApi(warbandId, user!.id)),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: warbandsKey(user?.id) }),
+    onSuccess: (record) => {
+      queryClient.invalidateQueries({ queryKey: warbandsKey(user?.id) });
+      if (record?.campaignId) queryClient.invalidateQueries({ queryKey: ['ledger', record.campaignId] });
+    },
     onError: () => window.alert(strings.connection.lost),
   });
   return (warbandId: string) => mutation.mutate(warbandId);

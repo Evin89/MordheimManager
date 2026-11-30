@@ -2,7 +2,8 @@ import { Campaign } from '../types';
 import { FRIENDLY_GAMES_KEY, friendliesAllowed } from '../data/houseRules';
 import { useSetHouseRulesMutation } from '../hooks/useCampaign';
 import { strings } from '../strings';
-import HouseRulesChecklist from './HouseRulesChecklist';
+import { Button, SettingRow } from './ui';
+import { HOUSE_RULES, isHouseRuleOn } from '../data/houseRules';
 
 /**
  * The campaign's optional-rule toggles. The leader sees switches; everyone else
@@ -25,42 +26,28 @@ export default function HouseRulesPanel({
   const f = strings.campaign.friendlies;
   const allowFriendlies = friendliesAllowed(campaign);
 
+  const setting = (on: boolean, change: () => void) => (a11y: { 'aria-labelledby': string; 'aria-describedby': string }) => (
+    <Button {...a11y} role="switch" aria-checked={on} disabled={!isLeader}
+      variant={on ? 'primary' : 'secondary'} onClick={change}>
+      {on ? s.on : s.off}
+    </Button>
+  );
+
   return (
     <>
-      <section className="rounded-lg bg-ink-900 border border-ink-800 p-4 space-y-3">
-        <h2 className="text-bone-100 font-semibold">{s.section}</h2>
-        <p className="text-bone-400 text-xs">{isLeader ? s.leaderHint : s.memberHint}</p>
-        <HouseRulesChecklist
-          value={campaign.houseRules}
-          onChange={isLeader ? (next) => setHouseRules(next) : undefined}
-        />
-      </section>
-
-      <section className="rounded-lg bg-ink-900 border border-ink-800 p-4 space-y-2">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-bone-100 font-semibold">{f.allow}</h2>
-            <p className="text-bone-400 text-xs">{f.allowHint}</p>
-          </div>
-          {isLeader ? (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={allowFriendlies}
-              onClick={() => setHouseRules({ ...campaign.houseRules, [FRIENDLY_GAMES_KEY]: !allowFriendlies })}
-              className={`shrink-0 min-h-[32px] px-3 rounded-full border text-xs font-semibold tabular-nums ${
-                allowFriendlies ? 'bg-ember-500 border-ember-500 text-on-accent' : 'border-ink-700 text-bone-400'
-              }`}
-            >
-              {allowFriendlies ? s.on : s.off}
-            </button>
-          ) : (
-            <span className={`shrink-0 text-xs font-semibold ${allowFriendlies ? 'text-ember-400' : 'text-bone-400'}`}>
-              {allowFriendlies ? s.on : s.off}
-            </span>
-          )}
+      <SettingRow label={s.section} description={isLeader ? s.leaderHint : s.memberHint}>
+        <div className="pl-3">
+          {HOUSE_RULES.map((rule) => {
+            const on = isHouseRuleOn(rule, campaign.houseRules);
+            return <SettingRow key={rule.id} label={rule.label} description={rule.description}
+              control={setting(on, () => setHouseRules({ ...campaign.houseRules, [rule.id]: !on }))} />;
+          })}
         </div>
-      </section>
+      </SettingRow>
+      <SettingRow label={f.allow} description={f.allowHint}
+        control={setting(allowFriendlies, () => setHouseRules({
+          ...campaign.houseRules, [FRIENDLY_GAMES_KEY]: !allowFriendlies,
+        }))} />
     </>
   );
 }

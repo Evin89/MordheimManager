@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Campaign } from '../types';
-import { useBattlesQuery, useCampaignWarbandsQuery } from '../hooks/useCampaign';
+import { useBattlesQuery, useCampaignWarbandsQuery, useCampaignMembersQuery } from '../hooks/useCampaign';
 import { useCampaignLogQuery } from '../hooks/useCampaignLog';
 import { useCampaignEventsQuery } from '../hooks/useEvents';
 import { useTerritoriesQuery } from '../hooks/useTerritories';
@@ -50,6 +50,7 @@ export default function CampaignActivityFeed({ campaign }: { campaign: Campaign 
   const { data: awards } = useCampaignAwardsQuery(campaign.id);
   const { data: campaignWarbands } = useCampaignWarbandsQuery(campaign.id);
 
+  const { data: members } = useCampaignMembersQuery(campaign.id);
   const [showAll, setShowAll] = useState(false);
 
   const items = useMemo(() => {
@@ -130,8 +131,18 @@ export default function CampaignActivityFeed({ campaign }: { campaign: Campaign 
       });
     }
 
+    if (campaign.ledgerEnabledAt) {
+      const leader = members?.find((member) => member.userId === campaign.ledgerEnabledBy);
+      out.push({
+        id: 'ledger-enabled',
+        timestamp: campaign.ledgerEnabledAt,
+        kind: 'announcement',
+        title: strings.ledger.switchedOn(leader?.displayName || strings.ledger.leader),
+      });
+    }
+
     return out.sort((a, z) => z.timestamp.localeCompare(a.timestamp));
-  }, [battles, logEntries, events, territories, awards, campaignWarbands, campaign, t]);
+  }, [battles, logEntries, events, territories, awards, campaignWarbands, campaign, members, t]);
 
   const shown = showAll ? items : items.slice(0, INITIAL_SHOWN);
 

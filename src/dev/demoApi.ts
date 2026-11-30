@@ -158,14 +158,28 @@ export async function createCampaign(name: string, usesBtb: boolean): Promise<Ca
   return campaign;
 }
 
-export async function updateCampaign(campaign: Campaign): Promise<Campaign> {
+export async function updateCampaign(
+  campaign: Campaign, changes?: import('../api/campaign').CampaignSettingsPatch,
+): Promise<Campaign> {
   const database = db();
-  if (!(await isCampaignNameAvailable(campaign.createdBy, campaign.name, campaign.id))) {
+  const index = database.campaigns.findIndex((c) => c.id === campaign.id);
+  const current = database.campaigns[index];
+  if (!current) throw new Error('No such campaign.');
+  const name = changes ? changes.name : campaign.name;
+  if (name !== undefined && !(await isCampaignNameAvailable(current.createdBy, name, current.id))) {
     throw new DemoDuplicateNameError();
   }
-  const index = database.campaigns.findIndex((c) => c.id === campaign.id);
-  if (index >= 0) database.campaigns[index] = { ...campaign };
-  return campaign;
+  const next = changes ? { ...current, ...changes } : {
+    ...current, name: campaign.name, notes: campaign.notes, usesBTB: campaign.usesBTB, visibility: campaign.visibility,
+  };
+  if (changes?.ledgerEnabled === true && !current.ledgerEnabled) {
+    next.ledgerEnabledAt = new Date().toISOString();
+    next.ledgerEnabledBy = database.viewerId;
+  } else if (changes?.ledgerEnabled === false && current.ledgerEnabled) {
+    next.ledgerDisabledAt = new Date().toISOString();
+  }
+  database.campaigns[index] = next;
+  return next;
 }
 
 export async function setCampaignAnnouncement(
@@ -349,6 +363,28 @@ export async function setWarbandVisibility(
 ): Promise<void> {
   const row = ownedRow(id, ownerId);
   if (row) row.visibility = visibility;
+}
+
+export async function fetchCampaignLedger(
+  campaignId: string, { warbandId, before, limit = 20 }: { warbandId?: string; before?: string; limit?: number },
+): Promise<import('../api/ledger').LedgerEntry[]> {
+  const database = db();
+  const campaign = database.campaigns.find((item) => item.id === campaignId);
+  if (!campaign) return [];
+  const isMember = (id: string) => database.memberships.some(
+    (member) => member.campaignId === id && member.userId === database.viewerId,
+  );
+  const canReadCampaign = campaign.visibility === 'public' || isMember(campaignId);
+  const [time, cursorId] = before?.split('|') ?? [];
+  return database.ledger.filter((entry) => {
+    if (entry.campaign_id !== campaignId || (warbandId && entry.warband_id !== warbandId)) return false;
+    if (time && !(entry.last_at < time || (entry.last_at === time && entry.id < Number(cursorId)))) return false;
+    const warband = database.warbands.find((row) => row.id === entry.warband_id);
+    if (!warband) return false;
+    const owner = warband.ownerId === database.viewerId;
+    const canReadWarband = owner || warband.visibility === 'public' || (warband.campaignId && isMember(warband.campaignId));
+    return canReadWarband && (owner || (campaign.ledgerEnabled && canReadCampaign));
+  }).slice(0, limit);
 }
 
 export async function fetchCampaignWarbands(campaignId: string): Promise<CampaignWarbandRow[]> {

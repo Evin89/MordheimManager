@@ -15,6 +15,7 @@ import {
   grantCampaignLeadership,
   revokeCampaignLeadership,
   updateCampaign,
+  type CampaignSettingsPatch,
   setCampaignAnnouncement,
   setCampaignHouseRules,
   setCampaignConcluded,
@@ -167,11 +168,29 @@ export function useCreateCampaignMutation() {
     );
 }
 
+export function useCampaignSettingsMutation(campaign: Campaign) {
+  const { user } = useAuth();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: CampaignSettingsPatch) => updateCampaign(campaign, changes),
+    meta: { suppressGlobalError: true },
+    onSuccess: (updated) => {
+      client.setQueryData<Campaign[]>(campaignsKey(user?.id), (current) =>
+        current?.map((item) => item.id === updated.id ? updated : item));
+      client.invalidateQueries({ queryKey: campaignsKey(user?.id) });
+      client.invalidateQueries({ queryKey: ['campaignSummaries', user?.id] });
+      client.invalidateQueries({ queryKey: ['ledger', campaign.id] });
+    },
+  });
+}
+
 export function useSaveCampaignMutation() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: (campaign: Campaign) => updateCampaign(campaign),
+    mutationFn: (campaign: Campaign) => updateCampaign(campaign, {
+      name: campaign.name, usesBTB: campaign.usesBTB, notes: campaign.notes,
+    }),
     meta: { suppressGlobalError: true },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: campaignsKey(user?.id) }),
   });

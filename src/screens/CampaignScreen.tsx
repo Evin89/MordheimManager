@@ -1,35 +1,32 @@
-import { useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import BackHeader from '../components/BackHeader';
 import SubTabs from '../components/SubTabs';
 import { NextEventBanner } from '../components/CampaignEvents';
 import CampaignActivityFeed from '../components/CampaignActivityFeed';
-import HouseRulesPanel from '../components/HouseRulesPanel';
 import CampaignHonours from '../components/CampaignHonours';
 import CampaignRecap from '../components/CampaignRecap';
 import CampaignRatingChart from '../components/CampaignRatingChart';
 import BattleRow from '../components/BattleRow';
-import SaveBar from '../components/SaveBar';
 import ConfirmByTyping from '../components/ConfirmByTyping';
 import PendingInvites from '../components/players/PendingInvites';
-import { Card, SectionHeading, Field, TextField, Textarea } from '../components/ui';
+import { SectionHeading } from '../components/ui';
 import { strings } from '../strings';
 import { useAuth } from '../auth/AuthProvider';
 import { campaignPath } from '../lib/activeCampaign';
 import {
   useBattlesQuery,
   useCampaignMembersQuery,
-  useCampaignNameAvailability,
   useRouteCampaign,
   useDeleteBattleMutation,
-  useSaveCampaignMutation,
   useStandingsQuery } from '../hooks/useCampaign';
 import { useWarbandList } from '../hooks/useWarbands';
 import { useCampaignRatingHistoryQuery } from '../hooks/useRatingHistory';
-import { Campaign, StandingsRow } from '../types';
+import { StandingsRow } from '../types';
 
 import { ObjectiveCard } from './campaign/ObjectiveCard';
-import { DeleteCampaign } from './campaign/CampaignSettingsParts';
+import { CampaignSettings } from './campaign/CampaignSettingsParts';
+import { CampaignLedger } from './campaign/CampaignLedger';
 import { JoinCodeCard } from './campaign/JoinCodeCard';
 import { CampaignAwards, CampaignRivalries, StandingsTable } from './campaign/StandingsParts';
 import { MembersList } from './campaign/MembersList';
@@ -55,7 +52,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'settings', label: strings.campaign.settingsTab },
 ];
 
-export default function CampaignScreen() {
+export default function CampaignScreen({ ledger = false }: { ledger?: boolean }) {
   const { user } = useAuth();
   // §40.3 — the campaign is the one in the address, not "the active one".
   const { data: routeCampaign } = useRouteCampaign();
@@ -73,44 +70,15 @@ export default function CampaignScreen() {
   const { data: ratingHistories } = useCampaignRatingHistoryQuery(enteredWarbandIds);
   const { data: members } = useCampaignMembersQuery(campaign?.id);
   const warbands = useWarbandList();
-  const saveCampaign = useSaveCampaignMutation();
-  // Same reasoning as the warband screens: the name and notes are typed, so
-  // they're drafted rather than written per keystroke.
-  const [campaignEdits, setCampaignEdits] = useState<Partial<Campaign> | null>(null);
-  const campaignDraft = campaign ? { ...campaign, ...campaignEdits } : null;
-  const campaignDirty = campaignEdits !== null;
-  const [campaignSaveError, setCampaignSaveError] = useState<string | null>(null);
-  // §10.6: `excludeCampaignId` is the campaign's own id, so leaving the name
-  // untouched (or changing something else) never flags it as taken against
-  // itself.
-  const { checking: checkingCampaignName, available: campaignNameAvailable } = useCampaignNameAvailability(
-    campaignDraft?.name ?? '',
-    campaign?.id,
-  );
-  const campaignNameKnownTaken = !checkingCampaignName && campaignNameAvailable === false;
-  function updateCampaignDraft(patch: Partial<Campaign>) {
-    setCampaignEdits((current) => ({ ...current, ...patch }));
-    setCampaignSaveError(null);
-  }
-  function saveCampaignDraft() {
-    if (campaignNameKnownTaken) return;
-    setCampaignSaveError(null);
-    // Only clear the draft once the save actually lands — a failed save (a
-    // name collision that slipped past the as-you-type check, or a genuine
-    // connection drop) must leave the typed edit in place, not silently
-    // discard it the instant the error appears.
-    if (campaignDraft) saveCampaign(campaignDraft, setCampaignSaveError, () => setCampaignEdits(null));
-    else setCampaignEdits(null);
-  }
-  function discardCampaignDraft() {
-    setCampaignEdits(null);
-    setCampaignSaveError(null);
-  }
-  // §40.3 — the open tab is part of the address, so Back and a shared link
-  // land on the same tab. Switching replaces rather than pushes: Back leaves
-  // the campaign instead of stepping through every tab you looked at.
   const { tab: tabParam } = useParams<{ tab: string }>();
-  const tab: Tab = TABS.some((t) => t.id === tabParam) ? (tabParam as Tab) : 'activity';
+  const tab: Tab | 'ledger' = ledger ? 'ledger' : TABS.some((t) => t.id === tabParam) ? (tabParam as Tab) : 'activity';
+
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (campaign && tab === 'players' && (hash === '#join-code' || hash === '#campaign-members')) {
+      document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+    }
+  }, [campaign, tab, hash]);
 
   const isLeader = (members ?? []).some((m) => m.userId === user?.id && m.role === 'campaign_leader');
 
@@ -135,7 +103,7 @@ export default function CampaignScreen() {
           <SubTabs
             items={TABS.map((t) => ({
               label: t.label,
-              active: tab === t.id,
+              active: tab === t.id || (tab === 'ledger' && t.id === 'activity'),
               to: campaignPath(campaign.id, t.id === 'activity' ? undefined : t.id),
             }))}
           />
@@ -145,17 +113,17 @@ export default function CampaignScreen() {
       <main className="flex-1 px-4 py-4 space-y-6">
         {/* Above the tabs: "are we playing, and when" is what people open
             the campaign screen to find out. */}
-        {campaign?.concludedAt && (
+        {tab !== 'ledger' && campaign?.concludedAt && (
           <div className="rounded-lg border border-ember-500/40 bg-ember-500/10 px-4 py-2">
             <p className="text-ember-400 text-sm font-semibold">
               {strings.campaign.recap.concludedBanner(new Date(campaign.concludedAt).toLocaleDateString())}
             </p>
           </div>
         )}
-        {campaign && <AnnouncementBanner campaign={campaign} isLeader={isLeader} />}
-        {campaign && <NextEventBanner campaignId={campaign.id} />}
+        {tab !== 'ledger' && campaign && <AnnouncementBanner campaign={campaign} isLeader={isLeader} />}
+        {tab !== 'ledger' && campaign && <NextEventBanner campaignId={campaign.id} />}
         {/* §43.11 — the evening's sheet, for any member: the leader is often the one who can't make it. */}
-        {campaign && (
+        {tab !== 'ledger' && campaign && (
           <Link
             to={campaignPath(campaign.id, 'sheet')}
             className="flex items-center justify-between gap-3 rounded-lg border border-ink-800 bg-ink-900 px-4 py-3 hover:border-ink-700 transition-colors"
@@ -187,6 +155,7 @@ export default function CampaignScreen() {
             {tab === 'activity' && (
               <>
                 <CampaignActivityFeed campaign={campaign} />
+                <CampaignLedger campaign={campaign} isLeader={isLeader} />
 
                 <section className="space-y-3">
                   <SectionHeading>{strings.campaign.battleLogSection}</SectionHeading>
@@ -310,59 +279,10 @@ export default function CampaignScreen() {
 
             {tab === 'territory' && <TerritoryTab campaignId={campaign.id} />}
 
-            {/* Settings — the leader's config in one predictable place: the
-                campaign's name/notes/mode, its house rules, and the destructive
-                delete at the very bottom. Members see it read-only. */}
-            {tab === 'settings' && (
-              <>
-                <Card as="section">
-                  <SectionHeading>{strings.campaign.settingsSection}</SectionHeading>
-                  <Field label={strings.campaign.nameLabel}>
-                    <TextField
-                      type="text"
-                      value={campaignDraft!.name}
-                      disabled={!isLeader}
-                      onChange={(e) => updateCampaignDraft({ name: e.target.value })}
-                      className="disabled:opacity-60"
-                    />
-                  </Field>
-                  {campaignNameKnownTaken && (
-                    <p className="text-danger text-sm -mt-2">{strings.connection.duplicate}</p>
-                  )}
-                  {campaignSaveError && <p className="text-danger text-sm -mt-2">{campaignSaveError}</p>}
-                  <label className="flex items-center gap-2 min-h-[44px] text-bone-200 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={campaignDraft!.usesBTB}
-                      disabled={!isLeader}
-                      onChange={(e) => updateCampaignDraft({ usesBTB: e.target.checked })}
-                      className="h-5 w-5 shrink-0"
-                    />
-                    {strings.campaign.usesBtbLabel}
-                  </label>
-                  <Field label={strings.campaign.notesLabel}>
-                    <Textarea
-                      value={campaignDraft!.notes}
-                      disabled={!isLeader}
-                      onChange={(e) => updateCampaignDraft({ notes: e.target.value })}
-                      className="disabled:opacity-60"
-                    />
-                  </Field>
-                  {!isLeader && <p className="text-bone-400 text-xs">{strings.campaign.leaderOnlyHint}</p>}
-                  {isLeader && (
-                    <SaveBar
-                      dirty={campaignDirty}
-                      onSave={saveCampaignDraft}
-                      onDiscard={discardCampaignDraft}
-                    />
-                  )}
-                </Card>
-
-                <HouseRulesPanel campaign={campaign} isLeader={isLeader} />
-
-                {isLeader && <DeleteCampaign campaign={campaign} memberCount={(members ?? []).length} />}
-              </>
-            )}
+            {tab === 'ledger' && <CampaignLedger campaign={campaign} isLeader={isLeader} full />}
+            <div hidden={tab !== 'settings'}>
+              <CampaignSettings key={campaign.id} campaign={campaign} isLeader={isLeader} memberCount={members?.length ?? 0} />
+            </div>
           </>
         )}
       </main>

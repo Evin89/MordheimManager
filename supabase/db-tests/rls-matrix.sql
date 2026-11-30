@@ -26,6 +26,85 @@ insert into public.objectives (id, warband_id, owner_id, data) values
   ('b0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000f', '{"secret": true}'),
   ('b0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000f', '{"secret": true}');
 
+-- §49: ledger writes and visibility, using the same personas as the rest of the matrix.
+select t.login('00000000-0000-0000-0000-00000000000f');
+select t.ok((select not ledger_enabled from public.campaigns where name = 'C'), 'ledger is off by default');
+update public.warbands set data = '{"name":"W1","gold":20}' where name = 'W1';
+select t.ok((select count(*) from public.warband_ledger) = 0, 'ledger off records nothing');
+update public.campaigns set ledger_enabled = true where name = 'C';
+update public.warbands set data = jsonb_set(data, '{gold}', '30') where name = 'W1';
+update public.warbands set data = jsonb_set(data, '{gold}', '40') where name = 'W1';
+update public.warbands set data = jsonb_set(data, '{gold}', '50') where name = 'W1';
+select t.ok((select count(*) = 1 from public.warband_ledger
+  where source = 'edit' and edit_count = 3 and before->>'gold' = '20' and after->>'gold' = '50'),
+  'three owner saves coalesce with the original before and latest after');
+update public.warbands set data = jsonb_set(data, '{gold}', '20') where name = 'W1';
+select t.ok((select count(*) from public.warband_ledger) = 0, 'net-zero edits remove the entry');
+update public.warbands set data = data || '{"notes":"notes only"}' where name = 'W1';
+select t.ok((select count(*) from public.warband_ledger) = 0, 'notes-only edit records nothing');
+
+-- Manual SQL check: as the owner with ledger enabled, set gold to the JSON string "abc".
+-- Expect the UPDATE to succeed and persist "abc", with a warning and no ledger row.
+update public.warbands set data = jsonb_set(data, '{gold}', '"abc"') where name = 'W1';
+select t.ok((select data->>'gold' = 'abc' from public.warbands where name = 'W1'),
+  'malformed gold persists despite the snapshot cast failure');
+select t.ok((select count(*) from public.warband_ledger) = 0, 'malformed gold writes no ledger entry');
+update public.warbands set data = jsonb_set(data, '{gold}', '20') where name = 'W1';
+
+update public.warbands set data = jsonb_set(data, '{gold}', '30'), previous_data_at = now() where name = 'W1';
+update public.warbands set data = jsonb_set(data, '{gold}', '20'), previous_data_at = null where name = 'W1';
+select t.ok((select array_agg(source order by id) from public.warband_ledger) = array['battle','undo'],
+  'battle and undo are separate server-classified rows visible to owner');
+select t.ok(not has_table_privilege('public.warband_ledger', 'INSERT')
+  and not has_table_privilege('public.warband_ledger', 'UPDATE')
+  and not has_table_privilege('public.warband_ledger', 'DELETE'), 'client cannot write ledger');
+select t.logout();
+
+select t.login('00000000-0000-0000-0000-00000000000e');
+select t.ok((select count(*) from public.warband_ledger) = 2, 'mate reads ledger of private W1 while enabled');
+select t.logout();
+select t.login('00000000-0000-0000-0000-00000000000d');
+select t.ok((select count(*) from public.warband_ledger) = 0, 'unrelated user cannot read ledger of private campaign');
+select t.logout();
+
+-- The campaign and warband predicates are independent.
+update public.warbands set visibility = 'public' where name = 'W1';
+select t.login('00000000-0000-0000-0000-00000000000d');
+select t.ok((select count(*) from public.warband_ledger) = 0, 'public warband ledger stays hidden in a private campaign');
+select t.logout();
+update public.campaigns set visibility = 'public' where name = 'C';
+select t.login('00000000-0000-0000-0000-00000000000d');
+select t.ok((select count(*) from public.warband_ledger) = 2, 'signed-in outsider reads public warband ledger in public campaign');
+select t.logout();
+update public.warbands set visibility = 'private' where name = 'W1';
+select t.login('00000000-0000-0000-0000-00000000000d');
+select t.ok((select count(*) from public.warband_ledger) = 0, 'public campaign does not expose private warband ledger');
+select t.logout();
+update public.campaigns set visibility = 'private' where name = 'C';
+
+select t.login('00000000-0000-0000-0000-00000000000f');
+update public.campaigns set ledger_enabled = false where name = 'C';
+select t.ok((select ledger_disabled_at is not null from public.campaigns where name = 'C'),
+  'pausing stamps the pause timestamp');
+select t.ok((select count(*) from public.warband_ledger) = 2, 'owner still reads own ledger while paused');
+select t.logout();
+select t.login('00000000-0000-0000-0000-00000000000e');
+select t.ok((select count(*) from public.warband_ledger) = 0, 'mate cannot read ledger while paused');
+select t.logout();
+
+select t.login('00000000-0000-0000-0000-00000000000f');
+update public.campaigns set ledger_enabled = true where name = 'C';
+select t.logout();
+select t.login('00000000-0000-0000-0000-00000000000e');
+select t.ok((select count(*) from public.warband_ledger) = 2, 're-enabling restores mate access to existing entries');
+select t.logout();
+
+update public.warbands set deleted_at = now() where name = 'W1';
+select t.login('00000000-0000-0000-0000-00000000000f');
+select t.ok((select count(*) from public.warband_ledger) = 0, 'soft deletion hides ledger even from the owner');
+select t.logout();
+update public.warbands set deleted_at = null where name = 'W1';
+
 -- How many of the named warbands / objectives the current role can see.
 create function t.seen(p_names text[]) returns bigint language sql as
   $$ select count(*) from public.warbands where name = any (p_names) $$;

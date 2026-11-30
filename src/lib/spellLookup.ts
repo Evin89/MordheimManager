@@ -23,7 +23,7 @@ export function getAvailableSpells(spellListIds: string[]): Spell[] {
  */
 export function getSpell(id: string): Spell | undefined {
   const [listId] = id.split('.');
-  return getSpellList(listId)?.spells.find((s) => s.id === id);
+  return getSpellList(listId)?.spells?.find((s) => s.id === id);
 }
 
 export function getSpellListForSpell(id: string): SpellList | undefined {
