@@ -24,7 +24,7 @@ export function JoinCodeCard({ campaign, isLeader }: { campaign: Campaign; isLea
   }
 
   return (
-    <section className="rounded-lg bg-ink-900 border border-ink-800 p-4 space-y-3">
+    <section id="join-code" className="scroll-mt-32 rounded-lg bg-ink-900 border border-ink-800 p-4 space-y-3">
       <SectionHeading>{strings.campaign.shareCodeSection}</SectionHeading>
       <p className="text-bone-300 text-sm">{strings.campaign.shareCodeHint}</p>
       <div className="flex items-center gap-2 flex-wrap">

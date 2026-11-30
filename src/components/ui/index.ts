@@ -11,3 +11,4 @@ export { SectionHeading, Eyebrow } from './Section';
 export { Field, TextField, Textarea, Select, fieldClasses } from './Field';
 export { default as CheckDropdown } from './CheckDropdown';
 export { ListRow, ListGroup } from './ListRow';
+export { default as SettingRow } from './SettingRow';

@@ -5,6 +5,8 @@ import { FROM_ROSTER } from '../lib/battleNavigation';
 import { hasBattleProgress, useAppStore } from '../store/useAppStore';
 import { forgetRemoved, reinsert, removedFor, type RemovedModel } from '../lib/removedModels';
 import BackHeader from '../components/BackHeader';
+import { useWarbandCampaign } from '../hooks/useCampaign';
+import { campaignPath } from '../lib/activeCampaign';
 import { HeaderAction } from '../components/HeaderTools';
 import InlineNumberField from '../components/InlineNumberField';
 import ProfileBlock from '../components/ProfileBlock';
@@ -318,6 +320,7 @@ export default function RosterScreen() {
   // someone can weigh; "is in a campaign" is not.
   const { data: campaigns } = useMyCampaignsQuery();
   const sharing = useWarbandSharing(warbandId);
+  const ledgerCampaign = useWarbandCampaign(warbandId);
   const canUndo = useCanUndoLastBattle(warbandId);
   const undoLastBattle = useUndoLastBattleMutation();
   // Treasury figures are typed, so they're drafted and saved on request. The
@@ -395,6 +398,12 @@ export default function RosterScreen() {
           />
         )}
 
+        {ledgerCampaign?.ledgerEnabled && (
+          <Link className="inline-flex min-h-[48px] items-center font-semibold text-ember-400"
+            to={campaignPath(ledgerCampaign.id, 'ledger') + '?warband=' + encodeURIComponent(warband.id)}>
+            {strings.ledger.rosterLink}
+          </Link>
+        )}
         <RemovedModelsBanner warbandId={warband.id} onRestore={(patch) => saveNow(patch)} />
 
         <Card as="section" gap="lg">

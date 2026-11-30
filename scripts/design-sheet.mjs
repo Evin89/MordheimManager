@@ -94,6 +94,7 @@ function sheet(theme, tokens) {
     ['warning on parchment-raised', 'warning', 'parchment-raised'],
     ['danger on parchment', 'danger', 'parchment'],
     ['danger on parchment-raised', 'danger', 'parchment-raised'],
+    ['ledger gain on card', 'chart-4', 'ink-900'],
     ['on-danger on blood-600', 'on-danger', 'blood-600'],
     ['on-danger on blood-500', 'on-danger', 'blood-500'],
   ].map(([label, fg, bg]) => ({
@@ -263,6 +264,7 @@ for (const theme of THEMES) {
     ['warning', 'parchment-raised'],
     ['warning', 'ink-800'],
     ['danger', 'ink-800'],
+    ['chart-4', 'ink-900'],
     ['on-danger', 'blood-600'],
     ['on-danger', 'blood-500'],
   ]) {

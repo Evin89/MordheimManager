@@ -24,6 +24,10 @@ export type CampaignRow = {
   pinned_announcement_at?: string | null;
   house_rules?: Record<string, boolean> | null;
   concluded_at?: string | null;
+  ledger_enabled?: boolean;
+  ledger_enabled_at?: string | null;
+  ledger_disabled_at?: string | null;
+  ledger_enabled_by?: string | null;
 };
 
 export function toCampaign(row: CampaignRow): Campaign {
@@ -39,6 +43,10 @@ export function toCampaign(row: CampaignRow): Campaign {
     pinnedAnnouncementAt: row.pinned_announcement_at ?? null,
     houseRules: row.house_rules ?? {},
     concludedAt: row.concluded_at ?? null,
+    ledgerEnabled: row.ledger_enabled ?? false,
+    ledgerEnabledAt: row.ledger_enabled_at ?? null,
+    ledgerDisabledAt: row.ledger_disabled_at ?? null,
+    ledgerEnabledBy: row.ledger_enabled_by ?? null,
   };
 }
 
@@ -149,15 +157,18 @@ export async function createCampaign(name: string, usesBtb: boolean): Promise<Ca
   return toCampaign(data as CampaignRow);
 }
 
-export async function updateCampaign(campaign: Campaign): Promise<Campaign> {
-  if (isDemoMode()) return demo.updateCampaign(campaign);
+export type CampaignSettingsPatch = Partial<Pick<Campaign, 'name' | 'usesBTB' | 'notes' | 'visibility' | 'ledgerEnabled'>>;
+
+export async function updateCampaign(campaign: Campaign, changes?: CampaignSettingsPatch): Promise<Campaign> {
+  if (isDemoMode()) return demo.updateCampaign(campaign, changes);
   const { data, error } = await supabase
     .from('campaigns')
     .update({
-      name: campaign.name,
-      uses_btb: campaign.usesBTB,
-      notes: campaign.notes,
-      visibility: campaign.visibility,
+      name: changes ? changes.name : campaign.name,
+      uses_btb: changes ? changes.usesBTB : campaign.usesBTB,
+      notes: changes ? changes.notes : campaign.notes,
+      visibility: changes ? changes.visibility : campaign.visibility,
+      ledger_enabled: changes?.ledgerEnabled,
     })
     .eq('id', campaign.id)
     .select()

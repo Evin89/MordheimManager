@@ -243,6 +243,10 @@ export type Campaign = {
   pinnedAnnouncement: string | null; // §19.3 — leader-pinned banner, null when cleared
   pinnedAnnouncementAt: string | null;
   houseRules: Record<string, boolean>; // enabled optional-rule ids (see data/houseRules)
+  ledgerEnabled?: boolean;
+  ledgerEnabledAt?: string | null;
+  ledgerDisabledAt?: string | null;
+  ledgerEnabledBy?: string | null;
   concludedAt: string | null; // set when the campaign is wrapped up; null while live
 };
 

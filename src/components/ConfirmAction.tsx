@@ -24,6 +24,7 @@ export default function ConfirmAction({
   onConfirm,
   onCancel,
   busy = false,
+  variant = 'danger',
 }: {
   /** The question, e.g. "Remove Quick Shot from Ivo Nacht?" */
   prompt?: ReactNode;
@@ -36,9 +37,11 @@ export default function ConfirmAction({
   onConfirm: (optionChecked: boolean) => void;
   onCancel: () => void;
   busy?: boolean;
+  variant?: 'danger' | 'primary';
 }) {
   const [checked, setChecked] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const accent = variant === 'primary';
 
   // On open, bring the panel into view — on a phone the confirm can otherwise
   // sit under the fold or the keyboard.
@@ -47,7 +50,7 @@ export default function ConfirmAction({
   }, []);
 
   return (
-    <div ref={ref} className="space-y-3 rounded-lg border border-blood-600 p-4">
+    <div ref={ref} className={`space-y-3 rounded-lg border p-4 ${accent ? 'border-ember-500' : 'border-blood-600'}`}>
       {prompt && <p className="text-bone-100 text-sm font-semibold">{prompt}</p>}
       {impact && <div className="text-bone-200 text-sm space-y-1">{impact}</div>}
 
@@ -68,7 +71,9 @@ export default function ConfirmAction({
           type="button"
           disabled={busy}
           onClick={() => onConfirm(checked)}
-          className="flex-1 min-h-[48px] rounded-md bg-blood-600 text-on-danger font-semibold disabled:opacity-40 hover:bg-blood-500 transition-colors"
+          className={`flex-1 min-h-[48px] rounded-md font-semibold disabled:opacity-40 transition-colors ${
+            accent ? 'bg-ember-500 text-on-accent hover:bg-ember-600' : 'bg-blood-600 text-on-danger hover:bg-blood-500'
+          }`}
         >
           {busy ? strings.common.loading : action}
         </button>
