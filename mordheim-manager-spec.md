@@ -386,6 +386,8 @@ Dead, captured and departed models are left off — the sheet is what you carry 
 
 Those overrides sit **outside** `@media print`, so the sheet is black on white on screen as well. Inverting it silently at the print dialog broke the screen's one promise, and hid the ink cost until the paper was already coming out. The preview is also held to 750px — A4 less its margins (210mm − 2×10mm = 190mm ≈ 718px at 96dpi) plus the screen padding `@page` replaces — so it breaks its lines exactly where the printout will. `print-color-adjust: exact` is still needed at print time, because browsers drop backgrounds when printing and the ticked Experience boxes *are* backgrounds.
 
+**Print credit.** The roster footer places the 20px ink emblem, the “Mordheim Manager” wordmark in 14px Pirata One and `mordheimmanager.net` in Alegreya Sans on the left. The print date stays on the right. The roster uses the same `<PrintBrand>` component and emblem as the event sheet (§43.12).
+
 ### 4.2 Hero / henchman / hired sword detail ✅
 
 - Full stat line via `ProfileBlock` (§5.3), editable, with racial maximum warnings — a stat at maximum is flagged and the reason named, rather than the input silently refusing.
@@ -4313,7 +4315,10 @@ The leader is often the one who can't make it, so nothing on the sheet depends o
 - **Top: the store's band.** When a store logo is set, every page opens with a 46px band holding only that logo, right-aligned, at most 240 × 46px, object-fit contain. 240 wide because most store logos are wide wordmarks (tested with a ~6:1 logo, which comes out about 240 × 40). A colour logo prints in colour (`print-color-adjust: exact`); a black-and-white printer turns it grey, which is fine. With no logo there's no band and the header moves up. On the blank sheet (§44) an empty slot prints as a dashed box saying *Your store's logo*, so a store can stick its own on.
 - **Bottom: Mordheim Manager, small.** In the footer of every page: the emblem at 20px, the wordmark "Mordheim Manager" in Pirata One at 14px, and `mordheimmanager.net` in Alegreya Sans. Right-hand column on page 1 (above "Page 1 of 2 · Printed …"), left-hand on page 2. The store's logo is the big one at the top, and the app's credit sits quietly at the bottom. _(Decided 2026-11-09; an earlier draft put both logos in the top band.)_
 
-**Emblem for print.** `icons/icon-512.png` is a painted, photographic emblem. In greyscale it prints as a dark grey blob that eats toner, and it goes muddy on a laser printer. The design mockup uses a greyscale copy at 44px as a stand-in. ⚠️ **Operator action:** commission or draw a **one-colour line version** of the emblem as `public/brand/mm-emblem-ink.svg` (black on transparent, no fills larger than the skull). Until it exists, the sheet uses the greyscale PNG.
+**Emblem for print.** ✅ The event sheet and both rosters use `public/brand/mm-emblem-ink.svg`, a one-colour line emblem with a single path filled with `currentColor`. As an image it renders black on transparent. The painted `icons/icon-*.png` assets are reserved for the app icon on screen and in the PWA manifest.
+
+- **Shared credit.** `<PrintBrand>` (`src/components/PrintBrand.tsx`) renders the 20px emblem, the wordmark and the domain with start or end alignment. It uses `strings.eventSheet.brand` and `strings.eventSheet.brandUrl` on all three sheets.
+- ✅ **Blank roster.** `BlankRosterScreen.tsx` (§44.2) places the same credit on the left and keeps the blank-sheet resources line on the right.
 
 **Store logo.**
 - ✅ **Decided — it never leaves the device.** *Add store logo* in the setup panel opens a file picker (PNG, JPG, SVG or WebP, max 1 MB). The image is downscaled in a canvas to at most 600px wide, kept as a data URL and remembered in `localStorage` under `sheetStoreLogo`. There's no upload, so there's no storage cost, no moderation and no question of whose trademark sits in our bucket. *Remove* clears it. The same stored logo is used on the blank sheet (§44) and on filled sheets.
@@ -4326,6 +4331,7 @@ The leader is often the one who can't make it, so nothing on the sheet depends o
 10. A member who isn't the leader opens a campaign with no upcoming event, taps *Game night sheet*, gets the ad-hoc sheet, marks 4 warbands as here, fills the pairings and saves a PDF.
 11. Adding a 3 MB JPG gives a clear message (max 1 MB). A 400 KB PNG appears in the band on both pages, is still there after a refresh and is gone after *Remove*.
 12. With no store logo there is no top band on a filled sheet, the dashed slot is not printed, and the Mordheim Manager credit is still in every footer.
+13. Printing an event sheet, filled warband roster or blank roster in black and white shows crisp black emblem lines with no grey fill in the footer. The print route does not request a painted `icon-*.png` for the sheet.
 
 
 ### 43.14 As built (2026-11-09) — where it differs from the text above

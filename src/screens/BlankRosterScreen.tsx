@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui';
+import PrintBrand from '../components/PrintBrand';
 import { TRACK_LENGTH, getAdvanceThresholds } from '../lib/xpThresholds';
 import { capture } from '../lib/posthog';
 import { strings } from '../strings';
@@ -167,7 +168,10 @@ export default function BlankRosterScreen() {
           <p className={label}>{P.notes}</p>
           <Lines n={2} />
         </div>
-        <p className="mt-2 font-ui text-ink-faded text-xs text-right">{strings.eventSheet.blankPrinted}</p>
+        <div className="mt-2 flex items-center justify-between gap-4 break-inside-avoid">
+          <PrintBrand align="start" />
+          <p className="font-ui text-ink-faded text-xs text-right">{strings.eventSheet.blankPrinted}</p>
+        </div>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { strings } from '../../strings';
+import PrintBrand from '../../components/PrintBrand';
 import { underdogFor, underdogTableText } from '../../lib/underdog';
 import type { RoundCell } from '../../lib/eventSheet';
 
@@ -149,16 +150,6 @@ function StoreBand({ common }: { common: SheetCommon }) {
     );
   }
   return null;
-}
-
-function Brand({ align = 'end' }: { align?: 'start' | 'end' }) {
-  return (
-    <span className={`flex items-center gap-1.5 ${align === 'end' ? 'justify-end' : 'justify-start'}`}>
-      <img src="/icons/icon-192.png" alt="" className="w-5 h-5 grayscale" />
-      <span className="font-display text-[14px] leading-none">{S.brand}</span>
-      <span className="font-ui text-[10.5px] tracking-[0.04em] text-ink-faded">{S.brandUrl}</span>
-    </span>
-  );
 }
 
 function UnderdogFooter({ on }: { on: boolean }) {
@@ -326,7 +317,7 @@ export function RosterPages({
                   <span className={lbl}>{S.houseRules} </span>
                   {common.houseRules ?? <Line />}
                 </span>,
-                <Brand key="b" />,
+                <PrintBrand key="b" />,
               ]}
               left={common.printedLine}
               right={pageLabel(i, pages.length, p.rounds[0] + 1, p.rounds[p.rounds.length - 1] + 1)}
@@ -471,7 +462,7 @@ export function SlipPages({
               )}
             </div>
             <PageFooter
-              top={[<UnderdogFooter key="u" on={common.underdogOn} />, <Brand key="b" />]}
+              top={[<UnderdogFooter key="u" on={common.underdogOn} />, <PrintBrand key="b" />]}
               left={note}
               right={pageLabel(i, pages.length)}
             />
@@ -774,7 +765,7 @@ export function CampaignPages({
               </section>
             </div>
           )}
-          <PageFooter top={[<Brand key="b" align="start" />, null]} left={common.printedLine} right={pageLabel(i, pages.length)} />
+          <PageFooter top={[<PrintBrand key="b" align="start" />, null]} left={common.printedLine} right={pageLabel(i, pages.length)} />
         </Page>
       ))}
     </>

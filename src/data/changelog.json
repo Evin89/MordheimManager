@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-01",
+    "title": "A Cleaner Mark on Printed Sheets",
+    "description": "Printed event sheets and rosters, filled or blank, now carry a crisp one-colour Mordheim Manager emblem and the site address. The new emblem replaces the grey app icon on event sheets."
+  },
+  {
+    "date": "2026-12-01",
     "title": "Rename Your Warband",
     "description": "You can now change a warband's name after creating it: edit Warband name at the top of the roster and save. If your campaign has the Ledger switched on, the rename shows up there."
   },
