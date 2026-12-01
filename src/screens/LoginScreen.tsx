@@ -91,6 +91,7 @@ export default function LoginScreen() {
 
         {/* Outside the form, so it can't be mistaken for (or trigger) sign-in. */}
         {unconfirmedEmail && <ResendConfirmationButton email={unconfirmedEmail} />}
+        {unconfirmedEmail && <p className="text-sm text-bone-300">{strings.auth.checkEmailFallback}</p>}
 
         <p className="text-center text-sm">
           <Link to="/forgot-password" className="text-ember-400 font-semibold">

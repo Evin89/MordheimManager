@@ -61,6 +61,8 @@ export default function RegisterScreen() {
             </Card>
             <ResendConfirmationButton email={awaitingConfirmation} />
             <p className="text-sm text-bone-400">{strings.auth.checkEmailExisting}</p>
+            <p className="text-sm text-bone-300">{strings.auth.checkEmailFallback}</p>
+            <GoogleSignInButton />
             <div className="flex flex-wrap justify-center gap-x-4 text-sm">
               <Link to="/login" className="text-ember-400 font-semibold">
                 {strings.auth.loginLink}

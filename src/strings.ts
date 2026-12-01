@@ -623,6 +623,8 @@ export const strings = {
     checkEmailBody: (email: string) =>
       `We've sent a confirmation link to ${email}. Click it to finish creating your account — you'll be signed in straight away.`,
     checkEmailSpam: "Nothing after a few minutes? Check your spam folder, or send it again.",
+    checkEmailFallback:
+      "Still nothing? Some email providers block our mail. Continue with Google instead, or report it with the bug button (include your email address) and we'll confirm your account by hand.",
     checkEmailExisting:
       'Already have an account with this address? Then no new email is coming — sign in, or reset your password.',
     resendButton: 'Resend confirmation email',
