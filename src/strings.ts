@@ -974,6 +974,7 @@ export const strings = {
   },
 
   roster: {
+    warbandNameLabel: 'Warband name',
     heroesSection: 'Heroes',
     henchmenSection: 'Henchmen Groups',
     hiredSwordsSection: 'Hired Swords',
@@ -1811,6 +1812,7 @@ ${url}`,
     recruit: (unit: string, name: string) => `Recruited ${unit} (${name})`,
     remove: (name: string) => `${name} left the roster`,
     rename: (before: string, after: string) => `${before} → ${after}`,
+    warbandRename: (before: string, after: string) => `Warband renamed: ${before} → ${after}`,
     count: (before: number, after: number) => `×${before} → ×${after}`,
     removed: (item: string) => `Removed ${item}`,
     equipped: (item: string) => `Equipped ${item}`,

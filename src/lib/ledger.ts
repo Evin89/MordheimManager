@@ -78,7 +78,7 @@ export function diffLedger(before: unknown, after: unknown): LedgerLine[] {
   const shards = after.shards - before.shards;
   if (gold) lines.push({ kind: 'gold', text: t.gold(gold), tone: tone(gold) });
   if (shards) lines.push({ kind: 'shards', text: t.shards(shards), tone: tone(shards) });
-  if (before.name !== after.name) lines.push({ kind: 'rename', text: t.rename(before.name, after.name), tone: 'neutral' });
+  if (before.name !== after.name) lines.push({ kind: 'rename', text: t.warbandRename(before.name, after.name), tone: 'neutral' });
 
   const order = new Set([
     ...(after.modelOrder ?? []), ...Object.keys(after.models),

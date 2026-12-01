@@ -407,6 +407,22 @@ export default function RosterScreen() {
         <RemovedModelsBanner warbandId={warband.id} onRestore={(patch) => saveNow(patch)} />
 
         <Card as="section" gap="lg">
+          <label className="flex flex-col gap-1">
+            <span className="text-bone-300 text-xs uppercase tracking-wide">{strings.roster.warbandNameLabel}</span>
+            <input
+              type="text"
+              value={draft.name}
+              autoComplete="off"
+              onChange={(e) => update({ name: e.target.value })}
+              // A blank name would leave the warband unlabelled everywhere;
+              // fall back to the saved name rather than saving an empty one.
+              onBlur={(e) => {
+                const name = e.target.value.trim();
+                update({ name: name || warband.name });
+              }}
+              className="min-h-[48px] w-full rounded-md bg-ink-900 border border-ink-700 px-3 text-bone-100 focus:outline-none focus:border-ember-500"
+            />
+          </label>
           <p className="text-ember-400 font-semibold">
             {strings.roster.ratingLabel}: {computeWarbandRating(draft)}
           </p>
