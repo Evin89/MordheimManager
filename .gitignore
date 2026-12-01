@@ -7,6 +7,10 @@ dist-ssr
 !.vscode/extensions.json
 dev-dist
 
+# Local generated images and Discord icon drafts
+.codex-generated-images/
+Claude outputs/discord-icons/
+
 # Supabase CLI local state (per-machine, not for version control)
 supabase/.temp/
 supabase/.branches/

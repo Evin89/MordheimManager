@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import ProfileBlock from '../components/ProfileBlock';
+import PrintBrand from '../components/PrintBrand';
 import { strings } from '../strings';
 import { useWarbandLookup } from '../hooks/useWarbands';
 import { useMyProfileQuery } from '../hooks/useProfile';
@@ -505,9 +506,14 @@ export default function WarbandPrintScreen() {
 
         <ReferenceAppendix reference={collectPrintReference(warband)} />
 
-        <p className="mt-2 font-ui text-ink-faded text-xs text-right">
-          {strings.print.printedOn(new Date().toLocaleDateString())}
-        </p>
+        {/* The app's credit, small and at the foot — the same line the event
+            sheet carries (§43.12), with the ink emblem drawn for print. */}
+        <div className="mt-2 flex items-center justify-between gap-4 break-inside-avoid">
+          <PrintBrand align="start" />
+          <p className="font-ui text-ink-faded text-xs text-right">
+            {strings.print.printedOn(new Date().toLocaleDateString())}
+          </p>
+        </div>
       </div>
     </div>
   );
