@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAdminUsersQuery } from '../../hooks/useIssues';
+import { useAvatarUrls } from '../../hooks/usePlayers';
+import PlayerAvatar from '../../components/players/PlayerAvatar';
 import type { AdminUserRow } from '../../api/issues';
 import { strings } from '../../strings';
 import { ago } from './shared';
@@ -89,6 +91,8 @@ function SortCaret({ state }: { state: SortDir | null }) {
 export default function AdminPlayersScreen() {
   const { data, error, isError, fetchNextPage, hasNextPage, isFetchingNextPage } = useAdminUsersQuery();
   const users = data ? data.pages.flatMap((p) => p.rows) : undefined;
+  // One signed-URL batch for every loaded row (get_avatar_paths caps at 200 ids).
+  const avatars = useAvatarUrls(users?.map((u) => u.userId) ?? []);
 
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir } | null>(null);
 
@@ -176,28 +180,31 @@ export default function AdminPlayersScreen() {
               <tr key={u.userId}>
                 <th scope="row" className="sticky left-0 z-10 bg-ink-900 border-r !border-r-ink-700 text-left font-normal px-3 py-2">
                   {/* Capped at ~40% of the viewport: long names wrap, never widen it. */}
-                  <div className="max-w-[40vw] break-words">
-                    <Link
-                      to={`/admin/players/${u.userId}`}
-                      className="text-ember-400 font-semibold underline-offset-2 hover:underline"
-                    >
-                      {u.displayName || 'Unnamed'}
-                    </Link>
-                    {u.isAdmin && (
-                      <span className="ml-2 rounded border border-ink-700 px-1.5 py-0.5 font-ui text-xs uppercase tracking-wide text-bone-400">
-                        admin
-                      </span>
-                    )}
-                    {/* §26.3.1 — can't sign in until the emailed link is clicked. */}
-                    {!u.emailConfirmed && (
-                      <span
-                        title="Email never confirmed — this account can't sign in"
-                        className="ml-2 rounded border border-blood-600 px-1.5 py-0.5 font-ui text-xs uppercase tracking-wide text-danger"
+                  <div className="flex max-w-[40vw] items-start gap-2">
+                    <PlayerAvatar url={avatars[u.userId]} name={u.displayName || 'Unnamed'} seed={u.userId} size="sm" />
+                    <div className="min-w-0 break-words">
+                      <Link
+                        to={`/admin/players/${u.userId}`}
+                        className="text-ember-400 font-semibold underline-offset-2 hover:underline"
                       >
-                        unconfirmed
-                      </span>
-                    )}
-                    <span className="block font-ui text-xs text-bone-400">joined {ago(u.createdAt)}</span>
+                        {u.displayName || 'Unnamed'}
+                      </Link>
+                      {u.isAdmin && (
+                        <span className="ml-2 rounded border border-ink-700 px-1.5 py-0.5 font-ui text-xs uppercase tracking-wide text-bone-400">
+                          admin
+                        </span>
+                      )}
+                      {/* §26.3.1 — can't sign in until the emailed link is clicked. */}
+                      {!u.emailConfirmed && (
+                        <span
+                          title="Email never confirmed — this account can't sign in"
+                          className="ml-2 rounded border border-blood-600 px-1.5 py-0.5 font-ui text-xs uppercase tracking-wide text-danger"
+                        >
+                          unconfirmed
+                        </span>
+                      )}
+                      <span className="block font-ui text-xs text-bone-400">joined {ago(u.createdAt)}</span>
+                    </div>
                   </div>
                 </th>
                 <td className="text-right px-2 py-2 text-bone-100">
