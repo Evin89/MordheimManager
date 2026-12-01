@@ -1,5 +1,10 @@
 [
   {
+    "date": "2026-12-01",
+    "title": "Rename Your Warband",
+    "description": "You can now change a warband's name after creating it: edit Warband name at the top of the roster and save. If your campaign has the Ledger switched on, the rename shows up there."
+  },
+  {
     "date": "2026-11-30",
     "title": "Campaign Ledger and Explained Settings",
     "description": "Campaign leaders can switch on the Ledger in Settings so members can see changes to gold, equipment, recruits, experience and injuries. Look under Activity or follow the Ledger link on your roster. Recording starts when the ledger is enabled. Settings now explains each option, and leaders can change campaign visibility."
