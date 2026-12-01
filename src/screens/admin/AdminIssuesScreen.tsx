@@ -282,6 +282,13 @@ function ReportRow({
 
           <ReplySection report={report} replies={replies} />
 
+          {report.status !== 'closed' && !draft.trim() && (
+            <p className="font-ui text-sm text-warning">
+              No public summary yet: closing this report won't post anything to Discord #fixed-issues. Add one
+              above first if the fix should be announced.
+            </p>
+          )}
+
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -301,6 +308,7 @@ function ReportRow({
                 >
                   Mark {s}
                   {s === 'closed' && summaryDirty ? ' + save summary' : ''}
+                  {s === 'closed' && !draft.trim() ? ' (no Discord post)' : ''}
                 </button>
               ))}
           </div>
